@@ -1,4 +1,3 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import DeliveryIssue from "../models/deliveryIssue.js";
 import Rider from "../models/rider.js";
 
@@ -11,9 +10,7 @@ export async function riderSignupController(req, res) {
   }
 
   try {
-    const passwordSalt = randomBytes(16).toString("hex");
-    const passwordHash = scryptSync(riderPassword, passwordSalt, 64).toString("hex");
-    const rider = await Rider.create({ riderId, passwordHash, passwordSalt });
+    const rider = await Rider.create({ riderId, riderPassword });
 
     return res.status(201).json({ message: "Rider account created successfully", riderId: rider.riderId });
   } catch (error) {
@@ -34,9 +31,7 @@ export async function riderLoginController(req, res) {
       return res.status(401).json({ message: "Invalid rider ID or password" });
     }
 
-    const passwordHash = scryptSync(req.body.riderPassword, rider.passwordSalt, 64);
-    const savedHash = Buffer.from(rider.passwordHash, "hex");
-    if (savedHash.length !== passwordHash.length || !timingSafeEqual(savedHash, passwordHash)) {
+    if (rider.riderPassword !== req.body.riderPassword) {
       return res.status(401).json({ message: "Invalid rider ID or password" });
     }
 

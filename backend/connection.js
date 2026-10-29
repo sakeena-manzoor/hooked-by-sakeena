@@ -5,6 +5,8 @@ import productRoutes from "./routes/productRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import customerRoutes from "./routes/customerRoutes.js";
 import riderRoutes from "./routes/riderRoutes.js";
+import Customer from "./models/customer.js";
+import Rider from "./models/rider.js";
 
 const app = express();
 app.use(cors());
@@ -24,8 +26,17 @@ mongoose.connect(
   "mongodb+srv://sakeenamanzoor300107_db_user:sakeena12345@cluster0.fenqeqd.mongodb.net/my-app"
 ).then(() => {
   console.log("Connected to MongoDB");
+  return Promise.all([
+    Customer.collection.updateMany({}, { $unset: { passwordHash: "", passwordSalt: "" } }),
+    Rider.collection.updateMany({}, { $unset: { passwordHash: "", passwordSalt: "" } }),
+  ]);
+}).then(([customerResult, riderResult]) => {
+  const removedCount = customerResult.modifiedCount + riderResult.modifiedCount;
+  if (removedCount > 0) {
+    console.log(`Removed old password hash fields from ${removedCount} account(s)`);
+  }
 }).catch((error) => {
-  console.error("Error connecting to MongoDB:", error);
+  console.error("Error connecting to MongoDB or removing old password fields:", error);
 });
 
 export default app;
