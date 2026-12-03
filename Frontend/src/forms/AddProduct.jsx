@@ -1,7 +1,8 @@
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { addProductAxiosFunction } from "../services/api.js";
+import { addProductAxiosFunction, getProductsAxiosFunction } from "../services/api.js";
 
 const productSchema = z.object({
   productName: z.string().trim().min(1, "Product name is required"),
@@ -10,24 +11,36 @@ const productSchema = z.object({
   productCategory: z.string().min(1, "Please select a category"),
   productImage: z.any().refine((files) => files?.length > 0, "Product image is required"),
 });
-
 function AddProduct() {
+  const [products, setProducts] = useState([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [productsError, setProductsError] = useState("");
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({ resolver: zodResolver(productSchema) });
 
+  useEffect(() => {
+    getProductsAxiosFunction()
+      .then((response) => setProducts(response.data))
+      .catch((error) => {
+        console.error("Error loading products:", error);
+        setProductsError(error.response?.data?.message || "Failed to load products.");
+      })
+      .finally(() => setIsLoadingProducts(false));
+  }, []);
+
   async function handleProductSubmit(data) {
     try {
-      await addProductAxiosFunction(data);
+      const response = await addProductAxiosFunction(data);
+      setProducts((currentProducts) => [response.data, ...currentProducts]);
       alert("Product added successfully!");
     } catch (error) {
       console.error("Error adding product:", error);
       alert(error.response?.data?.message || "Failed to add product.");
     }
   }
-
   return (
     <div className="card p-4 shadow-sm mx-auto" style={{ maxWidth: "500px" }}>
       <h3 className="mb-4">Admin: Add Product</h3>
@@ -66,6 +79,28 @@ function AddProduct() {
         </div>
         <button type="submit" className="btn btn-brand">Add Product</button>
       </form>
+      <hr />
+      <h4 className="mb-3">Products</h4>
+      {productsError && <p className="text-danger" role="alert">{productsError}</p>}
+      {isLoadingProducts ? (
+        <p role="status">Loading products...</p>
+      ) : products.length === 0 ? (
+        <p className="text-muted">No products found.</p>
+      ) : (
+        <ul className="list-group">
+          {products.map((product) => (
+            <li
+              className="list-group-item d-flex justify-content-between align-items-center gap-3"
+              key={product._id}
+            >
+              <span>{product.productName}</span>
+              <span className="text-nowrap">
+                Rs. {product.productPrice} · Stock: {product.productStock}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

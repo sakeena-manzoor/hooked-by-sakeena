@@ -1,5 +1,7 @@
+import bcrypt from "bcryptjs";
 import DeliveryIssue from "../models/deliveryIssue.js";
 import Rider from "../models/rider.js";
+import { signAccessToken } from "../utils/tokens.js";
 
 export async function riderSignupController(req, res) {
   const riderId = req.body?.riderId?.trim();
@@ -10,7 +12,8 @@ export async function riderSignupController(req, res) {
   }
 
   try {
-    const rider = await Rider.create({ riderId, riderPassword });
+    const hashedPassword = await bcrypt.hash(riderPassword, 10);
+    const rider = await Rider.create({ riderId, riderPassword: hashedPassword });
 
     return res.status(201).json({ message: "Rider account created successfully", riderId: rider.riderId });
   } catch (error) {
@@ -31,11 +34,32 @@ export async function riderLoginController(req, res) {
       return res.status(401).json({ message: "Invalid rider ID or password" });
     }
 
-    if (rider.riderPassword !== req.body.riderPassword) {
+    const loginPassword = req.body?.riderPassword;
+    if (typeof loginPassword !== "string") {
       return res.status(401).json({ message: "Invalid rider ID or password" });
     }
 
-    return res.json({ message: "Rider login successful", riderId: rider.riderId });
+    const hasLegacyPassword = !/^\$2[aby]\$\d{2}\$/.test(rider.riderPassword);
+    const passwordMatches = hasLegacyPassword
+      ? rider.riderPassword === loginPassword
+      : await bcrypt.compare(loginPassword, rider.riderPassword);
+
+    if (!passwordMatches) {
+      return res.status(401).json({ message: "Invalid rider ID or password" });
+    }
+
+    if (hasLegacyPassword) {
+      rider.riderPassword = await bcrypt.hash(loginPassword, 10);
+      await rider.save();
+    }
+
+    const token = signAccessToken(rider, "rider");
+    return res.json({
+      message: "Rider login successful",
+      token,
+      role: "rider",
+      riderId: rider.riderId,
+    });
   } catch (error) {
     console.error("Error logging in rider:", error);
     return res.status(500).json({ message: "Failed to log in" });
@@ -49,5 +73,15 @@ export async function reportIssueController(req, res) {
   } catch (error) {
     console.error("Error saving delivery issue:", error);
     return res.status(500).json({ message: "Failed to submit report" });
+  }
+}
+
+export async function getDeliveryIssuesController(req, res) {
+  try {
+    const issues = await DeliveryIssue.find();
+    return res.json(issues);
+  } catch (error) {
+    console.error("Error loading delivery issues:", error);
+    return res.status(500).json({ message: "Failed to load delivery issues" });
   }
 }

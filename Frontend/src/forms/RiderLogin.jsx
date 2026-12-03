@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { useNavigate } from "react-router-dom";
 import { riderLoginAxiosFunction } from "../services/api.js";
 
 const riderLoginSchema = z.object({
@@ -9,6 +10,7 @@ const riderLoginSchema = z.object({
 });
 
 function RiderLogin() {
+  const navigate = useNavigate();
   const {
     register,
     handleSubmit,
@@ -17,8 +19,12 @@ function RiderLogin() {
 
   async function handleRiderLoginSubmit(data) {
     try {
-      await riderLoginAxiosFunction(data);
+      const response = await riderLoginAxiosFunction(data);
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("role", response.data.role);
+      localStorage.setItem("riderId", response.data.riderId);
       alert("Rider login successful!");
+      navigate("/rider");
     } catch (error) {
       console.error("Error logging in rider:", error);
       alert(error.response?.data?.message || "Failed to log in.");

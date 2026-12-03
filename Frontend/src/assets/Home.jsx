@@ -1,19 +1,29 @@
 import '../App.css';
-import { Link } from "react-router-dom";
-
-// Products ki list (har product ek object hai, neeche .map() se cards ban jayenge)
-const products = [
-  { img: "Bird keychain.jpg", title: "Amigurumi Toys", desc: "Cute handmade crochet toys and characters.", price: "Rs. 500" },
-  { img: "rose.jpg", title: "Crochet Roses & Bouquets", desc: "Beautiful handmade crochet roses and floral arrangements.", price: "Rs. 1,800" },
-  { img: "tops.jpg", title: "Garments", desc: "Tops, hats, cardigans and sweaters, made to order.", price: "Rs. 2,500" },
-  { img: "bow keychain.jpg", title: "Bow keychain", desc: "Adorable handmade bow keychains for your keys.", price: "Rs. 500" },
-  { img: "hand bag.jpg", title: "Crochet Hand Bags", desc: "Stylish and functional crochet handbags for everyday use.", price: "Rs. 2,200" },
-  { img: "sunflower keychain.jpg", title: "Sunflower Keychain", desc: "Adorable handmade sunflower keychains for your keys.", price: "Rs. 600" },
-  { img: "cherry keychain.jpg", title: "Cherry Keychain", desc: "Adorable handmade cherry keychains for your keys.", price: "Rs. 500" },
-  { img: "lilly.jpg", title: "Crochet Lilly Flower", desc: "Beautiful handmade lily flowers for decoration or as a gift.", price: "Rs. 1,300" },
-];
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { getProductsAxiosFunction } from "../services/api.js";
 
 function Home() {
+  const { hash } = useLocation();
+  const [products, setProducts] = useState([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [productsError, setProductsError] = useState("");
+
+  useEffect(() => {
+    getProductsAxiosFunction()
+      .then((response) => setProducts(response.data))
+      .catch((error) => {
+        console.error("Error loading products:", error);
+        setProductsError(error.response?.data?.message || "Failed to load products.");
+      })
+      .finally(() => setIsLoadingProducts(false));
+  }, []);
+
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
   return (
     <>
       {/* ============ NAVBAR ============ */}
@@ -30,7 +40,7 @@ function Home() {
               <li className="nav-item"><Link className="nav-link" to="#site-footer">Contact</Link></li>
             </ul>
             <div className="navbar-actions">
-              <Link className="nav-link" to="/admin">Admin</Link>
+              <Link className="nav-link" to="/admin-login">Admin</Link>
               <Link className="nav-link" to="/customer">Customer</Link>
               <Link className="nav-link" to="/rider">Rider</Link>
               <Link className="nav-link shop-link" to="#patterns">Shop</Link>
@@ -76,15 +86,31 @@ function Home() {
           <p className="text-center text-muted mb-5">Handmade crochet pieces, made with love and ready to ship</p>
 
           <div className="row row-cols-1 row-cols-sm-2 row-cols-md-4 g-4">
-            {/* .map() = list ke har product ka ek card banao */}
-            {products.map((p) => (
-              <div className="col" key={p.title}>
+            {isLoadingProducts && (
+              <p className="col-12 text-center" role="status">Loading products...</p>
+            )}
+            {productsError && (
+              <p className="col-12 text-center text-danger" role="alert">{productsError}</p>
+            )}
+            {!isLoadingProducts && !productsError && products.length === 0 && (
+              <p className="col-12 text-center text-muted">No products available yet.</p>
+            )}
+            {products.map((product) => (
+              <div className="col" key={product._id}>
                 <div className="pattern-card text-center h-100">
-                  <img src={"/" + p.img} className="pattern-img" alt={p.title} />
+                  <img
+                    src={`/${encodeURIComponent(product.productImage)}`}
+                    className="pattern-img"
+                    alt={product.productName}
+                    onError={(event) => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = "/pic1.png";
+                    }}
+                  />
                   <div className="p-3">
-                    <h5 className="fw-bold">{p.title}</h5>
-                    <p className="text-muted small mb-1">{p.desc}</p>
-                    <p className="fw-bold mb-2">{p.price}</p>
+                    <h5 className="fw-bold">{product.productName}</h5>
+                    <p className="text-muted small mb-1">{product.productCategory}</p>
+                    <p className="fw-bold mb-2">Rs. {product.productPrice}</p>
                     <Link to="#" className="btn btn-brand w-100">Add to Cart</Link>
                   </div>
                 </div>
@@ -134,7 +160,7 @@ function Home() {
               <h6>Quick Links</h6>
               <Link to="#about">About</Link>
               <Link to="#patterns">Shop</Link>
-              <Link to="/admin">Admin</Link>
+              <Link to="/admin-login">Admin</Link>
               <Link to="/customer">Customer</Link>
               <Link to="/rider">Delivery Rider</Link>
               <Link to="#">Privacy Policy</Link>

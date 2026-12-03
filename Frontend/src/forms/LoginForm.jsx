@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { useNavigate } from "react-router-dom";
 import { loginAxiosFunction } from "../services/api.js";
 
 const loginSchema = z.object({
@@ -9,6 +10,7 @@ const loginSchema = z.object({
 });
 
 function LoginForm() {
+  const navigate = useNavigate();
   const {
     register,
     handleSubmit,
@@ -17,8 +19,12 @@ function LoginForm() {
 
   async function handleLoginSubmit(data) {
     try {
-      await loginAxiosFunction(data);
+      const response = await loginAxiosFunction(data);
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("role", response.data.role);
+      localStorage.setItem("customerName", response.data.name);
       alert("Login successful!");
+      navigate("/#patterns");
     } catch (error) {
       console.error("Error logging in:", error);
       alert(error.response?.data?.message || "Failed to log in.");
